@@ -1,0 +1,383 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", "Noto Sans Arabic", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    background-color: #09090b;
+    color: #f4f4f5;
+    font-family: var(--font-sans);
+  }
+}
+
+/* Custom subtle cyber-minimalist scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #09090b;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(34, 211, 238, 0.4);
+}
+
+/* Laser scan beam animation */
+@keyframes laserSweep {
+  0% {
+    top: -6%;
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    top: 104%;
+    opacity: 0;
+  }
+}
+
+.animate-laser-sweep {
+  animation: laserSweep 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* Subtle grid background */
+.bg-cyber-grid {
+  background-size: 32px 32px;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+}
+
+/* Glowing highlight pulse for matched search terms */
+@keyframes matchPulse {
+  0%, 100% {
+    box-shadow: 0 0 12px rgba(34, 211, 238, 0.65), inset 0 0 8px rgba(34, 211, 238, 0.35);
+    border-color: rgba(34, 211, 238, 0.95);
+  }
+  50% {
+    box-shadow: 0 0 24px rgba(167, 139, 250, 0.85), inset 0 0 14px rgba(167, 139, 250, 0.45);
+    border-color: rgba(167, 139, 250, 1);
+  }
+}
+
+.animate-match-pulse {
+  animation: matchPulse 1.8s ease-in-out infinite;
+}
+
+/* ==========================================================================
+   Uiverse.io-inspired Cyber-Minimalist Components (Buttons, Loaders, Switches)
+   ========================================================================== */
+
+@keyframes spinConic {
+  0% {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  100% {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+.uiverse-glow-btn {
+  position: relative;
+  overflow: hidden;
+  border-radius: 0.75rem;
+  padding: 1.5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
+}
+
+.uiverse-glow-btn::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 220%;
+  aspect-ratio: 1;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg 220deg,
+    #22d3ee 280deg,
+    #a78bfa 330deg,
+    transparent 360deg
+  );
+  animation: spinConic 3.2s linear infinite;
+}
+
+.uiverse-glow-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 0 26px rgba(34, 211, 238, 0.32), 0 0 12px rgba(167, 139, 250, 0.22);
+}
+
+.uiverse-glow-btn:active {
+  transform: translateY(0px) scale(0.98);
+}
+
+.uiverse-glow-btn-inner {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  height: 100%;
+  border-radius: calc(0.75rem - 1.5px);
+  background: linear-gradient(180deg, #111115 0%, #09090b 100%);
+  color: #f4f4f5;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.uiverse-glow-btn:hover .uiverse-glow-btn-inner {
+  background: linear-gradient(180deg, #161821 0%, #0c0d12 100%);
+  color: #67e8f9;
+}
+
+/* Tactile 3D Mechanical Key Button */
+.uiverse-key-btn {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: linear-gradient(180deg, #18181b 0%, #0f0f13 100%);
+  box-shadow:
+    0 3px 0 0 #040405,
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.12);
+  transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.2s ease;
+}
+
+.uiverse-key-btn:hover {
+  border-color: rgba(34, 211, 238, 0.5);
+}
+
+.uiverse-key-btn:active {
+  transform: translateY(2px);
+  box-shadow:
+    0 1px 0 0 #040405,
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
+}
+
+/* Dual-Ring Radar Loader */
+@keyframes radarSpin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes radarSpinReverse {
+  0% {
+    transform: rotate(360deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+.uiverse-radar-outer {
+  animation: radarSpin 1.4s linear infinite;
+}
+
+.uiverse-radar-inner {
+  animation: radarSpinReverse 0.9s linear infinite;
+}
+
+/* 1. Holographic Shimmer Badge */
+@keyframes holoSweep {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.uiverse-holo-badge {
+  background: linear-gradient(
+    110deg,
+    rgba(34, 211, 238, 0.1) 25%,
+    rgba(167, 139, 250, 0.25) 50%,
+    rgba(34, 211, 238, 0.1) 75%
+  );
+  background-size: 200% 100%;
+  animation: holoSweep 4s linear infinite;
+}
+
+/* 2. Cyber Corner-Bracket Card */
+.uiverse-bracket-card {
+  position: relative;
+}
+
+.uiverse-bracket-card::before,
+.uiverse-bracket-card::after {
+  content: "";
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  z-index: 20;
+}
+
+.uiverse-bracket-card::before {
+  top: 6px;
+  left: 6px;
+  border-top: 2px solid #22d3ee;
+  border-left: 2px solid #22d3ee;
+  transform: translate(-3px, -3px);
+}
+
+.uiverse-bracket-card::after {
+  bottom: 6px;
+  right: 6px;
+  border-bottom: 2px solid #a78bfa;
+  border-right: 2px solid #a78bfa;
+  transform: translate(3px, 3px);
+}
+
+.uiverse-bracket-card:hover::before,
+.uiverse-bracket-card:hover::after {
+  opacity: 1;
+  transform: translate(0, 0);
+}
+
+/* 3. Neon Segmented Pill Switch */
+.uiverse-segmented-pill {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.6);
+}
+
+/* 4. Pulse Sonar Dot */
+@keyframes sonarPing {
+  0% {
+    transform: scale(1);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+.uiverse-sonar-ring {
+  animation: sonarPing 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+/* 5. Cyber Shimmer Progress Bar */
+@keyframes barShimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(200%);
+  }
+}
+
+.uiverse-shimmer-bar {
+  position: relative;
+  overflow: hidden;
+}
+
+.uiverse-shimmer-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 50%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  animation: barShimmer 1.3s ease-in-out infinite;
+}
+
+/* 6. Spotlight Glow Input */
+.uiverse-spotlight-input {
+  transition: border-color 0.2s ease, box-shadow 0.25s ease, background-color 0.2s ease;
+}
+
+.uiverse-spotlight-input:focus {
+  border-color: rgba(34, 211, 238, 0.75);
+  box-shadow:
+    0 0 0 1px rgba(34, 211, 238, 0.35),
+    0 0 18px rgba(34, 211, 238, 0.16);
+}
+
+/* 7. Magnetic Lesson Pill */
+.uiverse-lesson-pill {
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.16s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.uiverse-lesson-pill:hover {
+  transform: translateY(-1px);
+  border-color: rgba(167, 139, 250, 0.75);
+  box-shadow: 0 4px 14px rgba(167, 139, 250, 0.2);
+}
+
+/* 8. 3D Embossed Keycap */
+.uiverse-kbd-cap {
+  background: linear-gradient(180deg, #27272a 0%, #18181b 100%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    0 2px 0 0 #09090b,
+    inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  border-radius: 0.375rem;
+}
+
+/* 9. Liquid Neon Sweep Download Button */
+.uiverse-liquid-btn {
+  position: relative;
+  overflow: hidden;
+  z-index: 1;
+  transition: color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.uiverse-liquid-btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(120deg, #22d3ee, #a78bfa);
+  transform: translateX(-100%);
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: -1;
+}
+
+.uiverse-liquid-btn:hover::before {
+  transform: translateX(0);
+}
+
+.uiverse-liquid-btn:hover {
+  box-shadow: 0 0 20px rgba(34, 211, 238, 0.35);
+}
+
+/* 10. Animated Audio Wave Bars */
+@keyframes eqBounce {
+  0%, 100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.uiverse-eq-bar {
+  transform-origin: bottom;
+  animation: eqBounce 0.9s ease-in-out infinite;
+}
