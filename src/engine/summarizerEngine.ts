@@ -3,7 +3,7 @@ import { PDFDocument } from 'pdf-lib';
 import type { CompiledDocument, OcrLanguageMode } from '../types/study';
 import {
   extractWordBoxes,
-  normalizeOcrText,
+  normalizeRecognizedText,
   preprocessCanvasForOcr,
 } from './ocrPdfCompiler';
 import { importExistingPdf } from './pdfImporter';
@@ -11,6 +11,10 @@ import { sfx } from '../audio/sfxEngine';
 
 export type SummaryLanguage = 'auto' | 'en' | 'ar' | 'fr' | 'es' | 'de' | 'tr';
 export type SummaryDensity = 'ultra' | 'concise' | 'detailed';
+export type SummaryModel =
+  | 'bitrix/bitrixgpt-5.5'
+  | 'bitrix/bitrixgpt-5.6-agent'
+  | 'bitrix/bitrixgpt-5.5-thinking';
 
 export interface SummaryResult {
   id: string;
@@ -100,7 +104,7 @@ export async function extractSourceTextFromFiles(
         const pre = preprocessCanvasForOcr(canvas);
         const { data } = await worker.recognize(pre.dataUrl, {}, { blocks: true, text: true });
         const words = extractWordBoxes(data, pre.width, pre.height);
-        chunks.push(normalizeOcrText(words));
+        chunks.push(normalizeRecognizedText(data.text, words));
         totalPages += 1;
         sfx.playScannerTick();
       }
@@ -235,6 +239,26 @@ async function translateSentencesIfNeeded(
   }
 }
 
+async function summarizeWithVibeCode(
+  text: string,
+  language: SummaryLanguage,
+  density: SummaryDensity,
+  model: SummaryModel
+): Promise<string[]> {
+  const response = await fetch('/api/vibe/summarize', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text, language, density, model }),
+  });
+  const payload = (await response.json()) as { bullets?: unknown; error?: string };
+  if (!response.ok) throw new Error(payload.error || 'VibeCode summarization failed.');
+  const bullets = Array.isArray(payload.bullets)
+    ? payload.bullets.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+    : [];
+  if (bullets.length === 0) throw new Error('VibeCode returned an empty summary.');
+  return bullets;
+}
+
 /**
  * Packs summary bullets into the least amount of crisp A4 pages via high-DPI canvas -> pdf-lib
  * so English, Arabic (RTL), French, Spanish, German, and Turkish render cleanly.
@@ -311,7 +335,6 @@ async function buildCompactSummaryPdf(
 
   for (const bullet of bullets) {
     const prefixed = `• ${bullet}`;
-    currentPageLines.push(prefixed);
 
     const words = prefixed.split(' ');
     let line = '';
@@ -338,6 +361,8 @@ async function buildCompactSummaryPdf(
       ctx.textAlign = isRtl ? 'right' : 'left';
       ctx.direction = isRtl ? 'rtl' : 'ltr';
       currentPageLines = [prefixed];
+    } else {
+      currentPageLines.push(prefixed);
     }
 
     for (const wLine of wrappedLines) {
@@ -359,6 +384,7 @@ export async function summarizeFilesOrDoc(
     ocrLang: OcrLanguageMode;
     targetLang: SummaryLanguage;
     density: SummaryDensity;
+    model: SummaryModel;
   },
   onProgress: (stage: string, percent: number) => void
 ): Promise<SummaryResult> {
@@ -385,14 +411,21 @@ export async function summarizeFilesOrDoc(
     throw new Error('No readable text found in the uploaded files.');
   }
 
-  onProgress('Ranking key concepts & compressing...', 72);
-  const keySentences = extractKeySentences(rawText, options.density);
-
-  onProgress('Formatting in target language...', 84);
-  const localizedBullets = await translateSentencesIfNeeded(
-    keySentences,
-    options.targetLang
-  );
+  onProgress('Asking VibeCode to extract exam-ready concepts...', 72);
+  let localizedBullets: string[];
+  try {
+    localizedBullets = await summarizeWithVibeCode(
+      rawText,
+      options.targetLang,
+      options.density,
+      options.model
+    );
+  } catch (err) {
+    console.warn('VibeCode unavailable; using local extractive fallback.', err);
+    onProgress('VibeCode unavailable — using local summary fallback...', 78);
+    const keySentences = extractKeySentences(rawText, options.density);
+    localizedBullets = await translateSentencesIfNeeded(keySentences, options.targetLang);
+  }
 
   onProgress('Packing into minimum-page PDF...', 94);
   const { pagesText, pdfBytes } = await buildCompactSummaryPdf(

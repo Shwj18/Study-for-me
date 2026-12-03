@@ -275,6 +275,24 @@ export function normalizeOcrText(words: OcrWordBox[]): string {
 }
 
 /**
+ * Keeps Tesseract's line/paragraph order for downstream summarization while
+ * applying conservative cleanup to OCR whitespace and line-wrap hyphens.
+ */
+export function normalizeRecognizedText(rawText: string, fallbackWords: OcrWordBox[] = []): string {
+  const source = rawText.trim() || normalizeOcrText(fallbackWords);
+  return source
+    .replace(/\r/g, '')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/-\n(?=[\p{L}\p{N}])/gu, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .join('\n')
+    .trim();
+}
+
+/**
  * Heuristic detector for chapter/lesson headings based on relative font height and keywords.
  */
 export function detectHeadingsOnPage(words: OcrWordBox[], pageNumber: number): LessonHeading[] {
@@ -407,7 +425,7 @@ export async function compileSearchablePdf(
 
       const { data } = await worker.recognize(normalized.ocrDataUrl, {}, { blocks: true, text: true });
       const words = extractWordBoxes(data, normalized.ocrWidth, normalized.ocrHeight);
-      const fullText = normalizeOcrText(words);
+      const fullText = normalizeRecognizedText(data.text, words);
 
       sfx.playScannerTick();
 

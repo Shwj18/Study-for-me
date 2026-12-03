@@ -11,6 +11,7 @@ import type {
 import {
   detectHeadingsOnPage,
   extractWordBoxes,
+  normalizeRecognizedText,
   normalizeOcrText,
   preprocessCanvasForOcr,
   toWinAnsiSafe,
@@ -168,7 +169,7 @@ export async function importExistingPdf(
 
       const { data } = await worker.recognize(preprocessed.dataUrl, {}, { blocks: true, text: true });
       const words = extractWordBoxes(data, preprocessed.width, preprocessed.height);
-      const fullText = normalizeOcrText(words);
+      const fullText = normalizeRecognizedText(data.text, words);
       sfx.playScannerTick();
 
       const pdfPage = pdfLibPages[i];

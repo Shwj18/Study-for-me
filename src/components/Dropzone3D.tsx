@@ -2,7 +2,7 @@ import React, { useRef, useState, useCallback, Component } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { motion } from 'framer-motion';
-import { Camera, FileUp, Sparkles, Layers } from 'lucide-react';
+import { Camera, FileUp, Sparkles, Layers, Play } from 'lucide-react';
 import { sfx } from '../audio/sfxEngine';
 import { CyberGlowButton } from './UiverseElements';
 
@@ -132,12 +132,14 @@ class WebGLErrorBoundary extends Component<
 interface Dropzone3DProps {
   onFilesAdded: (files: File[]) => void;
   onPdfImported?: (file: File) => void;
+  onTrySample?: () => void;
   compact?: boolean;
 }
 
 export const Dropzone3D: React.FC<Dropzone3DProps> = ({
   onFilesAdded,
   onPdfImported,
+  onTrySample,
   compact = false,
 }) => {
   const [isDragging, setIsDragging] = useState(false);
@@ -262,17 +264,32 @@ export const Dropzone3D: React.FC<Dropzone3DProps> = ({
             {isDragging ? 'Release to absorb files' : compact ? 'Drop more pages or import PDF' : 'Drop book pages, worksheets, or a PDF'}
           </h2>
           {!compact && (
-            <p className="mt-1.5 text-xs md:text-sm text-zinc-400 leading-relaxed">
-              Instant English + Arabic OCR with watermark suppression, or import an existing PDF. Native{' '}
-              <kbd className="uiverse-kbd-cap px-1.5 py-0.5 text-[11px] font-mono text-zinc-200">
-                Ctrl+F
-              </kbd>{' '}
-              &amp;{' '}
-              <kbd className="uiverse-kbd-cap px-1.5 py-0.5 text-[11px] font-mono text-zinc-200">
-                Ctrl+K
-              </kbd>{' '}
-              search.
-            </p>
+            <>
+              <p className="mt-1.5 text-xs md:text-sm text-zinc-400 leading-relaxed">
+                Instant English + Arabic OCR with watermark suppression, or import an existing PDF.{' '}
+                <span className="inline [@media(pointer:coarse)]:hidden">
+                  Native{' '}
+                  <kbd className="uiverse-kbd-cap px-1.5 py-0.5 text-[11px] font-mono text-zinc-200">
+                    Ctrl+F
+                  </kbd>{' '}
+                  &amp;{' '}
+                  <kbd className="uiverse-kbd-cap px-1.5 py-0.5 text-[11px] font-mono text-zinc-200">
+                    Ctrl+K
+                  </kbd>{' '}
+                  search.
+                </span>
+                <span className="hidden [@media(pointer:coarse)]:inline text-cyan-300/90">
+                  Search any page instantly.
+                </span>
+              </p>
+              <p
+                dir="rtl"
+                lang="ar"
+                className="mt-2 text-xs md:text-sm text-cyan-300/85 font-medium"
+              >
+                يدعم استخراج النصوص العربية والإنجليزية بدقة عالية — ابحث في أي صفحة فوراً
+              </p>
+            </>
           )}
         </div>
 
@@ -300,6 +317,20 @@ export const Dropzone3D: React.FC<Dropzone3DProps> = ({
             <Camera className="w-4 h-4 text-violet-400" />
             <span>Snap Photo</span>
           </button>
+
+          {!compact && onTrySample && (
+            <button
+              type="button"
+              onClick={() => {
+                sfx.playJumpClick();
+                onTrySample();
+              }}
+              className="uiverse-key-btn inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-cyan-300 font-medium text-xs md:text-sm cursor-pointer"
+            >
+              <Play className="w-3.5 h-3.5 text-cyan-400" />
+              <span>Try a sample page</span>
+            </button>
+          )}
         </div>
       </div>
     </motion.div>

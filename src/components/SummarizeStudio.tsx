@@ -18,6 +18,7 @@ import type {
   SummaryDensity,
   SummaryLanguage,
   SummaryResult,
+  SummaryModel,
 } from '../engine/summarizerEngine';
 import { CyberGlowButton, UiverseRadarLoader } from './UiverseElements';
 import { sfx } from '../audio/sfxEngine';
@@ -37,6 +38,12 @@ const TARGET_LANGUAGES: Array<{ value: SummaryLanguage; label: string }> = [
   { value: 'tr', label: 'Turkish (Türkçe)' },
 ];
 
+const SUMMARY_MODELS: Array<{ value: SummaryModel; label: string; hint: string }> = [
+  { value: 'bitrix/bitrixgpt-5.5', label: 'BitrixGPT 5.5', hint: 'Fast + balanced' },
+  { value: 'bitrix/bitrixgpt-5.6-agent', label: 'BitrixGPT 5.6 Agent', hint: 'Long-context agent' },
+  { value: 'bitrix/bitrixgpt-5.5-thinking', label: 'BitrixGPT 5.5 Thinking', hint: 'Deep reasoning' },
+];
+
 export const SummarizeStudio: React.FC<SummarizeStudioProps> = ({
   ocrLang,
   activeDoc,
@@ -44,6 +51,7 @@ export const SummarizeStudio: React.FC<SummarizeStudioProps> = ({
   const [files, setFiles] = useState<File[]>([]);
   const [targetLang, setTargetLang] = useState<SummaryLanguage>('en');
   const [density, setDensity] = useState<SummaryDensity>('ultra');
+  const [model, setModel] = useState<SummaryModel>('bitrix/bitrixgpt-5.5');
   const [isDragging, setIsDragging] = useState(false);
   const [loading, setLoading] = useState(false);
   const [ticker, setTicker] = useState({ stage: '', percent: 0 });
@@ -66,6 +74,20 @@ export const SummarizeStudio: React.FC<SummarizeStudioProps> = ({
     setFiles((prev) => [...prev, ...valid]);
   };
 
+  const downloadSummaryPdf = (summary: SummaryResult) => {
+    const blob = new Blob([new Uint8Array(summary.pdfBytes)], {
+      type: 'application/pdf',
+    });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `${summary.title.replace(/\s+/g, '_')}_Summary.pdf`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
   const runSummarize = async (useActiveDoc = false) => {
     if (loading) return;
     if (!useActiveDoc && files.length === 0) return;
@@ -84,10 +106,13 @@ export const SummarizeStudio: React.FC<SummarizeStudioProps> = ({
           ocrLang,
           targetLang,
           density,
+          model,
         },
         (stage, percent) => setTicker({ stage, percent })
       );
       setResult(res);
+      // Deliver the summarized PDF immediately after generation.
+      downloadSummaryPdf(res);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Summarization failed.');
     } finally {
@@ -98,15 +123,7 @@ export const SummarizeStudio: React.FC<SummarizeStudioProps> = ({
   const handleDownloadSummaryPdf = () => {
     if (!result) return;
     sfx.playJumpClick();
-    const blob = new Blob([new Uint8Array(result.pdfBytes)], {
-      type: 'application/pdf',
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${result.title.replace(/\s+/g, '_')}_Summary.pdf`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadSummaryPdf(result);
   };
 
   const handleCopy = async () => {
@@ -242,6 +259,27 @@ export const SummarizeStudio: React.FC<SummarizeStudioProps> = ({
                 {TARGET_LANGUAGES.map((l) => (
                   <option key={l.value} value={l.value} className="bg-zinc-950">
                     {l.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-cyan-500/20 bg-cyan-500/[0.04]">
+              <Sparkles className="w-3.5 h-3.5 text-cyan-400" />
+              <span className="font-mono text-[11px] text-zinc-400">Model:</span>
+              <select
+                value={model}
+                onChange={(e) => {
+                  sfx.playJumpClick();
+                  setModel(e.target.value as SummaryModel);
+                }}
+                disabled={loading}
+                className="bg-transparent text-xs font-mono text-zinc-100 focus:outline-none cursor-pointer"
+                title={SUMMARY_MODELS.find((item) => item.value === model)?.hint}
+              >
+                {SUMMARY_MODELS.map((item) => (
+                  <option key={item.value} value={item.value} className="bg-zinc-950">
+                    {item.label}
                   </option>
                 ))}
               </select>
