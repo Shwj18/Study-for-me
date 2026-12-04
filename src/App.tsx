@@ -48,6 +48,7 @@ import {
   savePdfToLibrary,
 } from './storage/libraryDb';
 import { sfx } from './audio/sfxEngine';
+import { createSampleStudyFile } from './engine/samplePage';
 import type {
   CompiledDocument,
   OcrLanguageMode,
@@ -122,17 +123,59 @@ export function App() {
 
   const handleFilesAdded = useCallback((files: File[]) => {
     setErrorMsg(null);
-    const newItems: PageItem[] = files.map((file, idx) => ({
-      id: `pg-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
-      name: file.name,
-      previewUrl: URL.createObjectURL(file),
-      file,
-      rotation: 0,
-      status: 'pending',
-      ocrProgress: 0,
-    }));
-    setPages((prev) => [...prev, ...newItems]);
+    setPages((prev) => {
+      const seen = new Set(prev.map((page) => `${page.name}\u0000${page.file.size}\u0000${page.file.lastModified}`));
+      const uniqueFiles = files.filter((file) => {
+        const signature = `${file.name}\u0000${file.size}\u0000${file.lastModified}`;
+        if (seen.has(signature)) return false;
+        seen.add(signature);
+        return true;
+      });
+      const createdAt = Date.now();
+      const newItems: PageItem[] = uniqueFiles.map((file, idx) => ({
+        id: `pg-${createdAt}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+        name: file.name,
+        previewUrl: URL.createObjectURL(file),
+        file,
+        rotation: 0,
+        status: 'pending',
+        ocrProgress: 0,
+      }));
+      return [...prev, ...newItems];
+    });
   }, []);
+
+  const handleTrySample = useCallback(async () => {
+    try {
+      setErrorMsg(null);
+      const sample = await createSampleStudyFile();
+      pages.forEach((page) => URL.revokeObjectURL(page.previewUrl));
+      const samplePage: PageItem = {
+        id: `sample-${Date.now()}`,
+        name: sample.name,
+        previewUrl: URL.createObjectURL(sample),
+        file: sample,
+        rotation: 0,
+        status: 'pending',
+        ocrProgress: 0,
+      };
+      setPages([samplePage]);
+      setDocTitle('Bilingual Matter Study Sample');
+      setTicker({ active: true, currentPage: 1, totalPages: 1, stage: 'Starting bilingual sample OCR...', percent: 2 });
+      const { compileSearchablePdf } = await import('./engine/ocrPdfCompiler');
+      const result = await compileSearchablePdf([samplePage], 'eng+ara', 'Bilingual Matter Study Sample', {
+        onPageState: (pageId, status, progress) => setPages((prev) => prev.map((page) => page.id === pageId ? { ...page, status, ocrProgress: progress } : page)),
+        onTicker: (stage, currentPage, totalPages, percent) => setTicker({ active: true, stage, currentPage, totalPages, percent }),
+      });
+      setCompiledDoc(result);
+      await saveCompiledSession(result);
+      setViewMode('viewer');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Could not create the sample page.');
+    } finally {
+      setTicker((current) => ({ ...current, active: false }));
+    }
+  }, [pages]);
 
   const handleReorder = useCallback((fromIdx: number, toIdx: number) => {
     setPages((prev) => {
@@ -312,11 +355,11 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#09090b] text-zinc-100">
+    <div className="min-h-screen overflow-x-hidden flex flex-col bg-[#09090b] text-zinc-100">
       {/* Top Distraction-Free Header */}
       <header className="sticky top-0 z-40 border-b border-white/10 bg-[#09090b]/85 backdrop-blur-xl">
-        <div className="max-w-7xl mx-auto px-4 h-14 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+        <div className="max-w-7xl mx-auto px-3 sm:px-4 min-h-14 py-2 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-3">
             <div className="flex items-center gap-2">
               <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-cyan-400 to-violet-500 flex items-center justify-center shadow-[0_0_15px_rgba(34,211,238,0.35)]">
                 <Sparkles className="w-4 h-4 text-zinc-950" />
@@ -327,7 +370,7 @@ export function App() {
               <UiversePulseDot color={ticker.active ? 'violet' : 'emerald'} />
             </div>
 
-            <div className="uiverse-segmented-pill flex items-center gap-1 rounded-lg p-0.5 ml-2">
+            <div className="uiverse-segmented-pill flex items-center gap-1 rounded-lg p-0.5 sm:ml-2">
               <button
                 type="button"
                 onClick={() => {
@@ -398,7 +441,7 @@ export function App() {
           )}
 
           {/* Right Controls: New PDF + Import PDF + Account Menu / Sign In + Pomodoro + SFX Mute */}
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5 sm:gap-2">
             <input
               ref={importPdfInputRef}
               type="file"
@@ -528,7 +571,7 @@ export function App() {
               </button>
             )}
 
-            <PomodoroTimer />
+            <div className="hidden min-[500px]:block"><PomodoroTimer /></div>
 
             <button
               type="button"
@@ -581,14 +624,30 @@ export function App() {
       {/* Main Content */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-5 flex flex-col gap-5">
         {viewMode === 'summarize' ? (
-          <SummarizeStudio ocrLang={languageMode} activeDoc={compiledDoc} />
+          <>
+            {!compiledDoc && pages.length === 0 && (
+              <div className="rounded-xl border border-violet-500/20 bg-zinc-950/60 px-4 py-6 text-center">
+                <p className="text-sm text-zinc-300">Nothing to summarize yet.</p>
+                <p className="mt-1 text-xs text-zinc-500">Upload a photo or PDF, or compile pages first, then summarize your material here.</p>
+              </div>
+            )}
+            <SummarizeStudio ocrLang={languageMode} activeDoc={compiledDoc} />
+          </>
         ) : viewMode === 'studio' || !compiledDoc ? (
           <>
             <Dropzone3D
               onFilesAdded={handleFilesAdded}
               onPdfImported={(file) => void handleImportPdf(file)}
+              onTrySample={() => void handleTrySample()}
               compact={pages.length > 0}
             />
+
+            {pages.length === 0 && !ticker.active && (
+              <div className="rounded-xl border border-white/10 bg-zinc-950/60 px-4 py-5 text-center">
+                <p className="text-sm text-zinc-300">Your pages will appear here.</p>
+                <p className="mt-1 text-xs text-zinc-500">Upload a photo or PDF, or try the built-in sample to start OCR.</p>
+              </div>
+            )}
 
             {/* Action & Compiler Bar */}
             {pages.length > 0 && (
